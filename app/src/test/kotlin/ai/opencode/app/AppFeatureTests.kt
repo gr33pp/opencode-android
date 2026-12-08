@@ -582,16 +582,6 @@ class AppFeatureTests {
     }
 
     @Test
-    fun loopbackPairingLinkFailsWithoutSpendingTheCode() = runTest {
-        val store = store(shared.appState())
-        store.exhaustive = false
-        store.send(AppFeature.Action.PairingCodeScanned("http://127.0.0.1:4096/auth/connect/abc"))
-        assertEquals(true, store.state.errorMessage?.contains("only listens on localhost"))
-        assertEquals(false, store.state.errorMessage?.contains("`"))
-        effects.skipInFlightEffects()
-    }
-
-    @Test
     fun credentialFieldFocusOrderAndNamePromptUsesFriendlyName() {
         var state = shared.appState().copy(serverURL = "")
         assertEquals("Optional", shared.run { state.credentialNamePrompt })
@@ -740,12 +730,16 @@ class AppFeatureTests {
         assertNotNull(store.state.home)
         assertTrue(redeemedLinks.value.isEmpty())
 
-        // 4. A multi-origin link omits loopback, discloses all reachable origins, and names every replaced saved server.
-        val expectedMultiLink = OpenCodePairingLink(origin = "http://100.64.0.3:4096", code = "Multi_12", alternateOrigins = listOf("http://192.168.1.10:4096"))
+        // 4. A multi-origin link includes its explicitly listed loopback, discloses all origins, and names every replaced saved server.
+        val expectedMultiLink = OpenCodePairingLink(
+            origin = "http://127.0.0.1:4096",
+            code = "Multi_12",
+            alternateOrigins = listOf("http://100.64.0.3:4096", "http://192.168.1.10:4096"),
+        )
         val expectedMultiPending = AppFeature.PendingPairing(id = id(1), link = expectedMultiLink, replacedServerNames = listOf("Box Tailnet", "Box LAN"))
-        assertEquals("Pair with 100.64.0.3:4096?", expectedMultiPending.title)
+        assertEquals("Pair with 127.0.0.1:4096?", expectedMultiPending.title)
         assertEquals(
-            "OpenCode will try 100.64.0.3:4096 and 192.168.1.10:4096 and switch to the first that answers. Saved credentials for Box Tailnet, Box LAN may be replaced.",
+            "OpenCode will try 127.0.0.1:4096, 100.64.0.3:4096, and 192.168.1.10:4096 and switch to the first that answers. Saved credentials for Box Tailnet, Box LAN may be replaced.",
             expectedMultiPending.message,
         )
         store.send(AppFeature.Action.PairingURLOpened(multiOriginPairing)) { it.copy(pendingPairing = expectedMultiPending) }
@@ -772,7 +766,7 @@ class AppFeatureTests {
     }
 
     @Test
-    fun invalidOrLoopbackPairingLinksPreserveHomeInFlightSwitchAndEditorState() = runTest {
+    fun invalidPairingLinksPreserveHomeInFlightSwitchAndEditorState() = runTest {
         val studio = OpenCodeServer(url = "https://studio.taila8e7c7.ts.net:4096", username = "opencode", password = "pw", name = "Studio")
         val targetServer = OpenCodeServer(url = "https://mini-trial.taila8e7c7.ts.net:4196", username = "opencode", password = "pw2", name = "Mini Trial")
         val draftServer = OpenCodeServer(url = "https://draft.example.com:4096", username = "opencode", password = "draft-pw", name = "Draft")
@@ -816,11 +810,10 @@ class AppFeatureTests {
         }
         store.exhaustive = false
 
-        // 1. Active voice call and dictation on Home are untouched by invalid or loopback unsolicited pairing links.
+        // 1. Active voice call and dictation on Home are untouched by invalid unsolicited pairing links.
         val malformedLinks = listOf(
             "opencode-ios://connect?url=https://mini-trial.taila8e7c7.ts.net:4196&username=opencode&password=synthetic-pw",
             "https://opencode.abc123.opentunnel.xyz/auth/connect/Ab3_x-9Q?extra=1#frag",
-            "http://127.0.0.1:4096/auth/connect/Ab3_x-9Q",
         )
         for (raw in malformedLinks) {
             store.send(AppFeature.Action.PairingURLOpened(raw))

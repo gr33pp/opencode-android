@@ -10,7 +10,6 @@ import ai.opencode.core.store.Effect
 import ai.opencode.core.store.Reduced
 import ai.opencode.core.store.cancellable
 import ai.opencode.core.strings.localized
-import ai.opencode.core.ui.ThisDevice
 import ai.opencode.feature.drawer.HomeFeature
 import ai.opencode.feature.drawer.notices.AccessibilityAnnouncer
 import ai.opencode.server.LocalNetworkPermission
@@ -76,9 +75,6 @@ internal fun validatePairing(text: String): Result<OpenCodePairingLink> {
             ?: return Result.failure(OpenCodeClientError(invalidPairingCodeMessage))
         return Result.failure(OpenCodeClientError(unusableAddressMessage(unusable)))
     }
-    // `opencode pair` reports whatever the service is bound to. If that's only loopback, no
-    // amount of retrying will help — say so precisely.
-    if (link.isLoopback) return Result.failure(OpenCodeClientError(loopbackPairingMessage))
     return Result.success(link.normalizedForRedemption)
 }
 
@@ -176,6 +172,3 @@ internal val invalidPairingCodeMessage: String
 
 internal fun unusableAddressMessage(unusable: OpenCodePairingLink.UnusableAddress): String =
     localized(R.string.app_pairing_unusable_address, unusable.address, unusable.reason)
-
-internal val loopbackPairingMessage: String
-    get() = localized(R.string.app_pairing_loopback, ThisDevice.casualName)

@@ -27,12 +27,20 @@ class PairingPasteTests {
         assertNull(store.state.errorMessage)
         clipboard.set("hello")
         store.send(AppFeature.Action.PastePairingCodeTapped) { it.copy(pasteError = "That isn’t a pairing link") }
-        clipboard.set("http://127.0.0.1:4096/auth/connect/abc")
-        store.send(AppFeature.Action.PastePairingCodeTapped) { it.copy(pasteError = loopbackPairingMessage) }
         assertNull(store.state.errorMessage)
         store.send(AppFeature.Action.ScanPairingCodeTapped) { it.copy(pasteError = null, isScanningPairingCode = true) }
         store.finish()
         effects.skipInFlightEffects()
+    }
+
+    @Test
+    fun acceptsLoopbackPairingLinksForForwardedPorts() {
+        val text = "http://127.0.0.1:4096/auth/connect/abc"
+
+        assertNull(pasteProblem(text))
+        val link = validatePairing(text).getOrThrow()
+        assertEquals("http://127.0.0.1:4096", link.origin)
+        assertEquals("abc", link.code)
     }
 
     /** The link as a terminal wraps it, or inside the command's whole output, pastes. */
